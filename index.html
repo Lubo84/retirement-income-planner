@@ -1,120 +1,117 @@
 <!doctype html>
 <html lang="en-AU">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#002855">
-<meta name="description" content="Explore how much income you might want in retirement, using your take-home pay or the ASFA Retirement Standard.">
-<title>Retirement Income Planner | Hostplus prototype</title>
-<link rel="stylesheet" href="style.css?v=journey-1">
-<script src="app.js?v=journey-1" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#002855">
+  <meta name="description" content="Explore a retirement income target and see how your super might track towards it.">
+  <title>Retirement Projection Calculator | Hostplus prototype</title>
+  <link rel="stylesheet" href="style.css?v=about-you-1">
+  <script src="app.js?v=about-you-1" defer></script>
 </head>
 <body>
-<header class="top">
-  <div class="shell top-inner">
-    <img class="brandmark" src="hostplus.svg?v=positive" width="96" height="130" alt="Hostplus">
-    <div class="brand"><span>Retirement Income Planner</span><small>Prototype for review</small></div>
-    <span class="locale">Australia <b>·</b> AUD</span>
-  </div>
-</header>
-<main class="shell">
-  <section id="welcome" class="intro welcome" aria-labelledby="welcome-title">
-    <h1 id="welcome-title" tabindex="-1">How much income might you need in retirement?</h1>
-    <p>A yearly income target gives you something to plan towards. Start with your take-home pay or see what different retirement lifestyles might cost, then check how you’re tracking towards the amount you choose.</p>
-    <button type="button" class="launch" id="start">Explore my target</button>
-    <p class="hint">You can explore targets now. If you want to try a projection, sample income and super details are available.</p>
-  </section>
-
-  <section id="explore" hidden aria-labelledby="explore-title">
+  <header class="top">
+    <div class="shell top-inner">
+      <img class="brandmark" src="hostplus.svg" width="37" height="49" alt="Hostplus">
+      <div class="brand">Retirement Projection Calculator</div>
+      <button type="button" id="reset" class="text-button">Start over</button>
+    </div>
+  </header>
+  <main class="shell">
+    <nav class="progress" aria-label="Calculator steps">
+      <ol><li aria-current="step">About you</li><li>Retirement</li><li>Next steps</li></ol>
+    </nav>
     <div class="intro">
-      <h1 id="explore-title" tabindex="-1">Explore your retirement income target</h1>
-      <p>Try either starting point, or compare both. Choose a yearly amount you’d like to test.</p>
+      <h1>About you</h1>
+      <p>Tell us a little about yourself and how much you’d like to live on in retirement.</p>
     </div>
-    <fieldset class="household">
-      <legend>Who are you planning for?</legend>
-      <div class="segmented">
-        <label><input name="household" type="radio" value="single" checked><span>Just me</span></label>
-        <label><input name="household" type="radio" value="couple"><span>Me and my partner</span></label>
-      </div>
-    </fieldset>
-    <div class="layout">
-      <section class="card starting-point income-card" aria-labelledby="income-title">
-        <h2 id="income-title">Start with your take-home pay</h2>
-        <p>See what 50% to 100% of your current take-home pay could give you in retirement.</p>
-        <button type="button" class="track" data-panel="income-panel" aria-expanded="false" aria-controls="income-panel">Explore take-home pay targets</button>
-      </section>
-      <section class="card starting-point asfa-card" aria-labelledby="asfa-title">
-        <h2 id="asfa-title">Compare retirement lifestyles</h2>
-        <p>See what different lifestyles might cost, using the ASFA Retirement Standard. You can start here even if your pay varies.</p>
-        <dl class="budget-preview">
-          <div><dt>Modest</dt><dd><strong id="modest-preview"></strong> a year</dd></div>
-          <div><dt>Comfortable</dt><dd><strong id="comfortable-preview"></strong> a year</dd></div>
-        </dl>
-        <p class="hint">These budgets assume you own your home outright in retirement.</p>
-        <button type="button" class="track" data-panel="asfa-panel" aria-expanded="false" aria-controls="asfa-panel">Explore the ASFA budgets</button>
-      </section>
-      <section id="income-panel" class="card income-panel" hidden aria-labelledby="income-options">
-        <div class="compare-head"><h2 id="income-options" tabindex="-1">Take-home pay targets</h2><div id="income-period" class="period-switch"></div></div>
-        <div id="income-fields"></div>
-        <p class="guide-copy"><strong>Why try 70%?</strong> It’s a common starting point because some costs, like travel to work, may fall when you retire. If most of your pay goes towards essentials or you’re working fewer hours, you may need closer to all of your take-home pay, or more.</p>
-        <details><summary>How we estimate tax</summary><p>Uses 2026–27 Australian resident tax rates and the low income tax offset. The Medicare levy uses the 2% rate and 2025–26 single thresholds. We estimate tax for each person separately. The estimate excludes HELP repayments, the Medicare levy surcharge and other offsets or adjustments.</p><a href="https://www.ato.gov.au/tax-rates-and-codes/tax-rates-australian-residents" target="_blank" rel="noopener noreferrer">Australian Taxation Office</a></details>
-        <p id="take-home-total" class="note" hidden></p>
-        <fieldset class="scenario"><legend>Percentage of take-home pay</legend><div id="income-rows" class="rows"></div></fieldset>
-        <button type="button" class="track" data-target="income" disabled>Use this income target</button>
-      </section>
-      <section id="asfa-panel" class="card asfa-panel" hidden aria-labelledby="asfa-options">
-        <div class="compare-head"><h2 id="asfa-options" tabindex="-1">ASFA lifestyle budgets</h2><div id="asfa-period" class="period-switch"></div></div>
-        <p>Modest covers everyday costs like groceries, bills and transport. Comfortable makes more room for things like meals out, holidays and private health cover.</p>
-        <fieldset><legend>Choose a starting budget</legend><div id="standards-list" class="rows"></div></fieldset>
-        <div class="boost-controls">
-          <label for="boost">Increase above the ASFA budget</label>
-          <div class="boost-input"><input id="boost" type="number" inputmode="decimal" min="0" max="500" step="any" value="0" aria-describedby="boost-error"><span>%</span></div>
-        </div>
-        <p id="boost-error" class="error" role="status" hidden>Enter a percentage from 0 to 500.</p>
-        <div id="boost-presets" class="presets" role="group" aria-label="Budget boost presets"></div>
-        <div class="breakdown">
-          <div><span>ASFA starting budget</span><strong id="base-value"></strong></div>
-          <div><span>Extra spending</span><strong id="extra-value"></strong></div>
-          <div><span>Target with boost</span><strong id="boosted-value"></strong></div>
-        </div>
-        <button type="button" class="track" data-target="asfa">Use this ASFA target</button>
-      </section>
-    </div>
-    <section class="feature selected" aria-labelledby="selection-title">
-      <div>
-        <h2 id="selection-title" tabindex="-1">Your retirement income target</h2>
-        <p id="selected-amount" class="headline" aria-live="polite"></p>
-        <p id="selected-description" class="feature-meta">Choose an amount from either option above.</p>
-      </div>
-      <button type="button" class="launch" id="check" disabled>Check how I’m tracking</button>
-    </section>
-  </section>
-
-  <section id="projection" hidden aria-labelledby="projection-title">
-    <div class="intro">
-      <h1 id="projection-title" tabindex="-1">Check how you’re tracking</h1>
-      <p>Add the details below to see how your projected retirement income compares.</p>
-    </div>
-    <div class="feature selected">
-      <div><h2>Your retirement income target</h2><p id="projection-summary" class="headline"></p></div>
-      <button type="button" class="track" id="change">Change target</button>
-    </div>
-    <form id="projection-form" class="card projection" autocomplete="off">
-      <div class="projection-intro">
-        <p>For this prototype, use sample details. The calculator receives them in the web address, where they can appear in browsing history.</p>
-        <button type="button" class="track" id="sample">Use sample details</button>
-        <p id="sample-status" class="hint" role="status"></p>
-      </div>
+    <form id="projection-form" autocomplete="off">
       <div class="people">
-        <fieldset class="person-fields" id="subject-fields"><legend>Your details</legend></fieldset>
-        <fieldset class="person-fields" id="partner-fields" hidden disabled><legend>Your partner’s details</legend></fieldset>
+        <fieldset class="person card" id="subject-fields"><legend>Your details</legend></fieldset>
+        <fieldset class="person card" id="partner-fields" hidden disabled><legend>Your partner’s details</legend></fieldset>
       </div>
-      <p class="note">The projection starts with home ownership in retirement and 12% employer super contributions. You can review those assumptions in the calculator.</p>
-      <label class="acknowledge"><input type="checkbox" id="rpc-acknowledged" required><span>I have read and accept the <a href="https://hostplus.gbsau.com/supermodeller-v3/" target="_blank" rel="noopener noreferrer">calculator’s disclaimer and assumptions</a>. Select “View/edit disclaimer and assumptions” on its opening screen.</span></label>
-      <button type="submit" class="launch">View my projection</button>
+      <section class="card household" aria-label="Household details">
+        <fieldset>
+          <legend class="label">Include your partner?</legend>
+          <div class="segmented">
+            <label><input type="radio" name="household" value="single" checked><span>No</span></label>
+            <label><input type="radio" name="household" value="couple"><span>Yes</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="label">Will you own your home in retirement?</legend>
+          <div class="segmented">
+            <label><input type="radio" name="home" value="yes" checked><span>Yes</span></label>
+            <label><input type="radio" name="home" value="no"><span>No</span></label>
+          </div>
+        </fieldset>
+      </section>
+      <section id="target" class="card target" aria-labelledby="target-heading">
+        <div class="target-intro">
+          <h2 id="target-heading" tabindex="-1">I want to retire on</h2>
+          <p id="target-scope">Choose how much you’d like to live on each year in today’s dollars.</p>
+        </div>
+        <fieldset>
+          <legend class="sr-only">Retirement income target</legend>
+          <div class="target-options">
+            <label class="option"><input type="radio" name="target-kind" value="modest"><span><b>Modest</b><strong id="target-modest"></strong><small>per year</small></span></label>
+            <label class="option"><input type="radio" name="target-kind" value="comfortable" checked><span><b>Comfortable</b><strong id="target-comfortable"></strong><small>per year</small></span></label>
+            <label class="option"><input type="radio" name="target-kind" value="custom"><span><b>Custom</b><small>Enter your amount</small></span></label>
+            <button type="button" class="explore-toggle" id="open-explorer" aria-expanded="false" aria-controls="explorer"><b>I’m not sure</b><small>Compare your options</small></button>
+          </div>
+        </fieldset>
+        <div id="custom-row" class="custom-row" hidden>
+          <label for="custom" class="label">Your annual target</label>
+          <div class="currency"><span aria-hidden="true">$</span><input id="custom" inputmode="decimal" maxlength="14"><span class="unit">per year</span></div>
+          <p id="custom-source" class="hint" hidden></p>
+        </div>
+        <section id="explorer" class="explorer" aria-labelledby="explorer-title" hidden>
+          <div class="explorer-intro">
+            <div><h3 id="explorer-title" tabindex="-1">What might you spend in retirement?</h3>
+            <p>Compare a few starting points. Use an amount that feels close enough to test. You can change it later.</p></div>
+            <button id="close-explorer" class="text-button" type="button">Close</button>
+          </div>
+          <div class="compare-head">
+            <h4>Compare starting points</h4>
+            <fieldset class="period"><legend class="sr-only">Show comparison amounts</legend><div class="segmented" id="period-options"></div></fieldset>
+          </div>
+          <div class="benchmarks" id="benchmarks"></div>
+          <p id="benchmark-note" class="hint">ASFA budgets assume you own your home outright in retirement.</p>
+          <div class="methods">
+            <details id="budget-panel">
+              <summary><span><b>Rough out your expenses</b><small>Think through the things you’d pay for in a typical month.</small></span></summary>
+              <div class="detail-body">
+                <p>Use round numbers and fill in what you know. For ongoing costs paid once a year, divide by 12. Leave big one-off purchases out of this monthly estimate.</p>
+                <div id="expense-fields" class="field-grid"></div>
+                <p id="budget-error" class="error" role="status" hidden>Check the highlighted expenses and enter a valid amount.</p>
+                <div class="method-total"><div><span>Expenses entered</span><strong id="expense-total">—</strong></div><button type="button" class="secondary" data-choice="expenses" disabled>Select this amount</button></div>
+              </div>
+            </details>
+            <details id="pay-panel">
+              <summary><span><b>Start with your take-home pay</b><small>Compare 50% to 100% of what you take home now.</small></span></summary>
+              <div class="detail-body">
+                <p>Some costs, like travel to work, may fall when you retire. Try a few percentages to see what the amounts could cover.</p>
+                <div id="pay-fields" class="field-grid"></div>
+                <p class="hint">Salary estimates use 2026–27 resident tax rates and an indicative Medicare levy. If you know your actual take-home pay, enter it above.</p>
+                <fieldset class="shares"><legend class="label">Share of take-home pay</legend><div class="segmented" id="shares"></div></fieldset>
+                <div class="method-total"><div><span id="pay-caption">70% of take-home pay</span><strong id="pay-total">—</strong></div><button type="button" class="secondary" data-choice="pay" disabled>Select this amount</button></div>
+              </div>
+            </details>
+          </div>
+          <div class="explorer-summary">
+            <div aria-live="polite"><span id="choice-label">Choose an amount to try</span><strong id="choice-value" hidden></strong><small id="choice-annual" hidden></small></div>
+            <button type="button" id="apply-target" class="primary" disabled>Use this target</button>
+          </div>
+        </section>
+        <p id="target-status" class="sr-only" role="status"></p>
+      </section>
+      <div class="form-end">
+        <p class="hint">Use sample details in this prototype. The projection calculator receives them in the web address.</p>
+        <label class="acknowledge"><input type="checkbox" id="rpc-acknowledged" required><span>I’ve read and accept the <a href="https://hostplus.gbsau.com/supermodeller-v3/" target="_blank" rel="noopener noreferrer">calculator’s disclaimer and assumptions</a>. Open “View/edit disclaimer and assumptions” on the calculator’s first page.</span></label>
+        <button type="submit" class="primary">View projection</button>
+      </div>
     </form>
-  </section>
-  <footer><p>Prototype for review. Targets are shown in today’s dollars.</p><p><a href="https://www.superannuation.asn.au/consumers/retirement-standard/" target="_blank" rel="noopener noreferrer">ASFA figures · June quarter 2026</a></p></footer>
-</main>
+    <footer><p>Prototype for review</p><a href="https://www.superannuation.asn.au/consumers/retirement-standard/" target="_blank" rel="noopener noreferrer">ASFA Retirement Standard · June quarter 2026</a></footer>
+  </main>
 </body>
 </html>

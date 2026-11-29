@@ -1,27 +1,39 @@
 'use strict';
 
-const percentages = [50, 60, 70, 80, 90, 100];
-const boostPresets = [0, 10, 20, 30, 50];
-const periods = {
-  year: { label: 'Yearly', divisor: 1 },
-  month: { label: 'Monthly', divisor: 12 },
-  week: { label: 'Weekly', divisor: 52 }
-};
+const periods = { year: 1, month: 12, fortnight: 26, week: 52 };
+const periodLabels = { year: 'Yearly', month: 'Monthly', week: 'Weekly' };
 const standards = {
   modest: { label: 'Modest', single: 36548, couple: 52690 },
   comfortable: { label: 'Comfortable', single: 56166, couple: 78998 }
 };
 const people = ['subject', 'partner'];
-const money = new Intl.NumberFormat('en-AU', {
-  style: 'currency', currency: 'AUD', maximumFractionDigits: 0
-});
-const amountFormat = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 2 });
+const samples = {
+  subject: { Sex: 'Female', Age: 45, Salary: '96,000', EmployerContribution: 12, SuperannuationBalance: '70,000', RetirementAge: 67 },
+  partner: { Sex: 'Male', Age: 45, Salary: '111,000', EmployerContribution: 12, SuperannuationBalance: '110,000', RetirementAge: 67 }
+};
+const expenses = [
+  ['home-costs', 'Housing and utilities', 'Rent, rates, power, water and upkeep'],
+  ['food', 'Food and groceries', 'Groceries, household supplies and meals out'],
+  ['transport', 'Transport', 'Fuel, rego, servicing and public transport'],
+  ['health', 'Health', 'Appointments, medicines and health cover'],
+  ['insurance', 'Insurance', 'Home, contents and car cover'],
+  ['leisure', 'Holidays and leisure', 'Regular trips, hobbies and entertainment'],
+  ['personal', 'Personal and family', 'Clothing, gifts and family support'],
+  ['other', 'Other ongoing spending', 'Subscriptions or costs you haven’t covered']
+];
+const money = new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD', maximumFractionDigits: 0 });
+const number = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 2 });
 const byId = id => document.getElementById(id);
-const checked = name => document.querySelector('input[name="' + name + '"]:checked').value;
-const formatTarget = (annual, period) => annual === null ? '—' : money.format(annual / periods[period].divisor);
-const targetButtons = [...document.querySelectorAll('[data-target]')];
+const form = byId('projection-form');
+const control = name => form.elements.namedItem(name);
+const checked = name => control(name).value;
+const choiceButtons = () => form.querySelectorAll('[data-choice]');
 const candidates = {};
-let selectedSource = null;
+const workingValues = {};
+const workingKeys = ['Salary', 'EmployerContribution', 'RetirementAge'];
+let selectedChoice = '';
+let appliedChoice = '';
+let targetHousehold = 'single';
 
 function estimateTakeHome(salary) {
   const taxBrackets = [
@@ -47,293 +59,343 @@ function parseIncome(text) {
   return amount <= 10000000 ? amount : null;
 }
 
-function radioRow(name, value, label, selected) {
-  return '<label><input type="radio" name="' + name + '" value="' + value + '"' + (selected ? ' checked' : '') + '>'
-    + '<span class="row"><span class="row-main"><i class="indicator" aria-hidden="true"></i>'
-    + label + '</span><strong></strong></span></label>';
+function segment(name, value, label, selected) {
+  return `<label><input type="radio" name="${name}" value="${value}"${selected ? ' checked' : ''}><span>${label}</span></label>`;
 }
 
-function addPeriodSwitch(panel) {
-  const group = byId(panel + '-period');
-  group.setAttribute('role', 'group');
-  group.setAttribute('aria-label', 'Display amounts');
-  group.innerHTML = Object.entries(periods).map(([period, { label }]) =>
-    '<label><input type="radio" name="' + panel + '-period" value="' + period + '"' + (period === 'year' ? ' checked' : '') + '><span>' + label + '</span></label>'
-  ).join('');
+function addPerson(person) {
+  const defaults = samples[person];
+  const field = (key, label, attributes, unit = '') => {
+    const id = person + key;
+    return `<div><label class="label" for="${id}">${label}</label>
+      <div class="input-wrap"><input id="${id}" name="${id}" value="${defaults[key]}" ${attributes} required>${unit}</div></div>`;
+  };
+  byId(person + '-fields').insertAdjacentHTML('beforeend', `<div class="field-grid">
+    <fieldset><legend class="label">Gender</legend><div class="segmented">
+      ${['Female', 'Male'].map(sex => segment(person + 'Sex', sex, sex, sex === defaults.Sex)).join('')}
+    </div></fieldset>
+    ${field('Age', 'Age', 'type="number" min="18" max="100"')}
+    <div><label class="label" for="${person}Status">I am currently</label>
+      <select id="${person}Status" name="${person}Status"><option value="working">Working</option><option value="retired">Retired</option></select></div>
+    <div><label class="label" for="${person}Salary">Salary before tax</label>
+      <div class="salary-input"><div class="currency"><span aria-hidden="true">$</span>
+      <input id="${person}Salary" name="${person}Salary" inputmode="decimal" maxlength="14" value="${defaults.Salary}" required></div>
+      <select name="${person}Period" aria-label="${person === 'subject' ? 'Your' : 'Partner’s'} salary frequency">
+        ${Object.keys(periods).map(period => `<option value="${period}">per ${period}</option>`).join('')}
+      </select></div></div>
+    ${field('EmployerContribution', 'Employer super contributions', 'type="number" min="0" max="100" step="any"', '<span class="unit">%</span>')}
+    ${field('SuperannuationBalance', 'Super balance', 'inputmode="decimal" maxlength="14"', '<span class="prefix" aria-hidden="true">$</span>')}
+    ${field('RetirementAge', 'Retirement age', 'type="number" min="18" max="100"')}
+  </div>`);
+  byId('pay-fields').insertAdjacentHTML('beforeend', `<div id="${person}-pay">
+    <label for="${person}Net" class="label">${person === 'subject' ? 'Your annual take-home pay' : 'Your partner’s annual take-home pay'}</label>
+    <div class="currency"><span aria-hidden="true">$</span><input id="${person}Net" name="${person}Net" inputmode="decimal" maxlength="14" placeholder="Use salary above"></div>
+    <p id="${person}-net-hint" class="hint"></p>
+  </div>`);
 }
 
 function activePeople() {
   return checked('household') === 'couple' ? people : people.slice(0, 1);
 }
 
-function amountWithScope(amount) {
-  return money.format(amount) + ' a year' + (activePeople().length === 2 ? ' combined' : '');
+function isRetired(person) {
+  return control(person + 'Status').value === 'retired';
 }
 
-function renderSelection() {
-  const selected = candidates[selectedSource];
-  byId('selected-amount').textContent = selected ? amountWithScope(selected.amount) : '';
-  byId('selected-description').textContent = selected?.description || 'Choose an amount from either option above.';
-  byId('check').disabled = !selected;
-  for (const button of targetButtons) {
-    const source = button.dataset.target;
-    button.disabled = !candidates[source];
-    button.textContent = selected && source === selectedSource
-      ? 'Target selected'
-      : source === 'income' ? 'Use this income target' : 'Use this ASFA target';
-    button.setAttribute('aria-pressed', String(Boolean(selected && source === selectedSource)));
-  }
+function salary(person) {
+  if (isRetired(person)) return 0;
+  const amount = parseIncome(control(person + 'Salary').value);
+  return amount === null ? null : amount * periods[control(person + 'Period').value];
 }
 
-const incomeEntries = Object.fromEntries(people.map(person => [person, { gross: '', net: '' }]));
-const incomeKinds = Object.fromEntries(people.map(person => [person, 'gross']));
-
-function addIncomeFields(person) {
-  const title = person === 'subject' ? 'Your pay' : 'Your partner’s pay';
-  byId('income-fields').insertAdjacentHTML('beforeend', `
-    <fieldset id="${person}-income-fields">
-      <legend>${title}</legend>
-      <div class="segmented">
-        <label><input name="${person}-kind" type="radio" value="gross" checked><span>Before tax</span></label>
-        <label><input name="${person}-kind" type="radio" value="net"><span>After tax</span></label>
-      </div>
-      <label for="${person}-income" class="label pay-label" id="${person}-income-label"></label>
-      <div class="amount"><span aria-hidden="true">$</span><input id="${person}-income" type="text" inputmode="decimal" maxlength="14" aria-describedby="${person}-income-hint ${person}-income-error"><span class="suffix">per year</span></div>
-      <p class="hint" id="${person}-income-hint"></p>
-      <p class="error" id="${person}-income-error" role="status" hidden>Enter an amount from $0 to $10,000,000.</p>
-    </fieldset>
-  `);
-  const input = byId(person + '-income');
-  input.addEventListener('input', renderIncome);
-  input.addEventListener('blur', () => {
-    const amount = parseIncome(input.value);
-    if (amount !== null) input.value = amountFormat.format(amount);
-  });
-  byId(person + '-income-fields').addEventListener('change', event => {
-    if (event.target.name !== person + '-kind') return;
-    incomeEntries[person][incomeKinds[person]] = input.value;
-    incomeKinds[person] = checked(person + '-kind');
-    input.value = incomeEntries[person][incomeKinds[person]];
-  });
-}
-
-function renderIncome() {
-  const netAmounts = activePeople().map(person => {
-    const input = byId(person + '-income');
-    const amount = parseIncome(input.value);
-    const gross = incomeKinds[person] === 'gross';
-    const invalid = amount === null && input.value.trim() !== '';
-    input.setAttribute('aria-invalid', String(invalid));
-    byId(person + '-income-error').hidden = !invalid;
-    byId(person + '-income-label').textContent = gross ? 'Annual salary' : 'Annual take-home pay';
-    byId(person + '-income-hint').textContent = gross
-      ? 'Before tax, excluding employer super. Enter $0 if there’s no pay.'
-      : 'Use a full year’s pay after tax. Enter $0 if there’s no pay.';
-    return amount === null || !gross ? amount : estimateTakeHome(amount);
-  });
-  const net = netAmounts.includes(null) ? null : netAmounts.reduce((sum, amount) => sum + amount, 0);
-  const takeHomeTotal = byId('take-home-total');
-  const estimated = activePeople().some(person => incomeKinds[person] === 'gross');
-  takeHomeTotal.hidden = net === null;
-  takeHomeTotal.textContent = net === null ? '' :
-    (estimated ? 'Estimated take-home pay · ' : 'Take-home pay · ') + amountWithScope(net);
-  const period = checked('income-period');
-  const percent = Number(checked('share'));
-  const amount = Math.round(net * percent / 100);
-  candidates.income = amount > 0 ? { amount, description: percent + '% of your take-home pay' } : null;
-  byId('income-rows').querySelectorAll('strong').forEach((cell, index) => {
-    cell.textContent = formatTarget(net === null ? null : net * percentages[index] / 100, period);
-  });
-  renderSelection();
-}
-
-function renderAsfa() {
-  const household = checked('household');
-  const standard = standards[checked('standard')];
-  const period = checked('asfa-period');
-  const field = byId('boost');
-  const boost = field.valueAsNumber;
-  const invalid = !Number.isFinite(boost) || boost < 0 || boost > 500;
-  const base = standard[household];
-  const extra = invalid ? null : base * boost / 100;
-  const amount = invalid ? null : Math.round(base + extra);
-
-  Object.entries(standards).forEach(([key, values], index) => {
-    byId(key + '-preview').textContent = money.format(values[household]);
-    byId('standards-list').querySelectorAll('strong')[index].textContent = formatTarget(values[household], period);
-  });
-  byId('boost-error').hidden = !invalid;
-  field.setAttribute('aria-invalid', String(invalid));
-  byId('boost-presets').querySelectorAll('button').forEach(button => {
-    button.setAttribute('aria-pressed', String(!invalid && Number(button.dataset.boost) === boost));
-  });
-  byId('base-value').textContent = formatTarget(base, period);
-  byId('extra-value').textContent = formatTarget(extra, period);
-  byId('boosted-value').textContent = formatTarget(amount, period);
-  candidates.asfa = invalid ? null : {
-    amount,
-    description: 'ASFA ' + standard.label.toLowerCase() + (boost ? ' + ' + boost + '%' : '')
-  };
-  renderSelection();
-}
-
-function showStep(step) {
-  for (const id of ['welcome', 'explore', 'projection']) byId(id).hidden = id !== step;
-  byId(step + '-title').focus({ preventScroll: true });
-  window.scrollTo(0, 0);
-}
-
-byId('start').addEventListener('click', () => showStep('explore'));
-byId('change').addEventListener('click', () => showStep('explore'));
-document.querySelectorAll('[data-panel]').forEach(button => {
-  button.addEventListener('click', () => {
-    const panel = byId(button.dataset.panel);
-    panel.hidden = !panel.hidden;
-    button.setAttribute('aria-expanded', String(!panel.hidden));
-    if (!panel.hidden) panel.querySelector('h2').focus();
-  });
-});
-targetButtons.forEach(button => {
-  button.addEventListener('click', () => {
-    selectedSource = button.dataset.target;
-    renderSelection();
-    byId('selection-title').focus();
-  });
-});
-
-byId('income-rows').innerHTML = percentages.map(percent => radioRow('share', percent, percent + '%', percent === 70)).join('');
-byId('standards-list').innerHTML = Object.entries(standards).map(([key, standard]) =>
-  radioRow('standard', key, standard.label, key === 'comfortable')
-).join('');
-byId('boost-presets').innerHTML = boostPresets.map(boost =>
-  '<button type="button" data-boost="' + boost + '">' + (boost ? '+' + boost + '%' : 'No boost') + '</button>'
-).join('');
-for (const person of people) addIncomeFields(person);
-addPeriodSwitch('income');
-addPeriodSwitch('asfa');
-byId('income-panel').addEventListener('change', renderIncome);
-byId('asfa-panel').addEventListener('change', renderAsfa);
-byId('boost').addEventListener('input', renderAsfa);
-byId('boost-presets').addEventListener('click', event => {
-  if (event.target.dataset.boost === undefined) return;
-  byId('boost').value = event.target.dataset.boost;
-  renderAsfa();
-});
-
-function addPersonFields(person) {
-  const field = (key, label, attrs) =>
-    '<label>' + label + '<input name="' + person + key + '" ' + attrs + ' required></label>';
-  byId(person + '-fields').insertAdjacentHTML('beforeend', '<div class="field-grid">' +
-    field('Age', 'Current age', 'type="number" inputmode="numeric" min="18" max="100"') +
-    '<label>Gender<select name="' + person + 'Sex" required><option value="">Select</option><option>Male</option><option>Female</option></select></label>' +
-    field('SuperannuationBalance', 'Super balance ($)', 'type="text" inputmode="decimal" maxlength="14"') +
-    field('RetirementAge', 'Planned retirement age', 'type="number" inputmode="numeric" min="18" max="100"') +
-    field('Salary', 'Annual income before tax and super ($)', 'type="text" inputmode="decimal" maxlength="14"') +
-    '</div>');
-}
-
-for (const person of people) addPersonFields(person);
-const projectionForm = byId('projection-form');
-const control = name => projectionForm.elements.namedItem(name);
-const salaryEdited = new Set();
-
-function syncHousehold() {
+function syncPeople() {
   const couple = activePeople().length === 2;
-  for (const id of ['partner-fields', 'partner-income-fields']) {
-    byId(id).hidden = !couple;
-    byId(id).disabled = !couple;
+  byId('partner-fields').hidden = !couple;
+  byId('partner-fields').disabled = !couple;
+  byId('partner-pay').hidden = !couple;
+  byId('target-heading').textContent = couple ? 'We want to retire on' : 'I want to retire on';
+  byId('target-scope').textContent = couple
+    ? 'Choose how much you’d like to live on together each year in today’s dollars.'
+    : 'Choose how much you’d like to live on each year in today’s dollars.';
+  for (const person of people) {
+    const retired = isRetired(person);
+    const age = control(person + 'Age');
+    age.min = retired ? 60 : 18;
+    for (const key of ['Salary', 'Period', 'EmployerContribution', 'RetirementAge']) {
+      control(person + key).disabled = retired;
+    }
+    if (retired && Number.isFinite(age.valueAsNumber)) {
+      control(person + 'RetirementAge').value = age.value;
+    }
   }
-  selectedSource = null;
-  renderIncome();
-  renderAsfa();
 }
 
-document.querySelectorAll('input[name="household"]').forEach(input => {
-  input.addEventListener('change', syncHousehold);
-});
+function present(annual) {
+  if (!annual) return '—';
+  const period = checked('display-period');
+  return money.format(annual / periods[period]) + ' per ' + period;
+}
 
-byId('check').addEventListener('click', () => {
-  const target = candidates[selectedSource];
-  if (!target) return;
-  for (const person of activePeople()) {
-    if (salaryEdited.has(person)) continue;
-    const gross = incomeKinds[person] === 'gross' ? byId(person + '-income').value : incomeEntries[person].gross;
-    const amount = parseIncome(gross);
-    const salary = control(person + 'Salary');
-    salary.value = amount === null ? '' : amountFormat.format(amount);
-    salary.setCustomValidity('');
+function updateTarget() {
+  const household = checked('household');
+  for (const [key, standard] of Object.entries(standards)) {
+    const annual = standard[household];
+    candidates[key] = { annual, label: 'ASFA ' + standard.label };
+    byId('target-' + key).textContent = money.format(annual);
+    byId(key + '-comparison').textContent = present(annual);
   }
-  byId('projection-summary').textContent = amountWithScope(target.amount);
-  showStep('projection');
-});
+  byId('benchmark-note').textContent = checked('home') === 'yes'
+    ? 'ASFA budgets assume you own your home outright in retirement.'
+    : 'ASFA budgets assume home ownership. Add your own housing costs when working out expenses.';
 
-const sampleDetails = {
-  subject: { Age: 45, Sex: 'Male', SuperannuationBalance: '70,000', RetirementAge: 67, Salary: '96,000' },
-  partner: { Age: 43, Sex: 'Female', SuperannuationBalance: '60,000', RetirementAge: 67, Salary: '72,000' }
-};
-
-byId('sample').addEventListener('click', () => {
-  for (const person of activePeople()) {
-    for (const [key, value] of Object.entries(sampleDetails[person])) {
-      const field = control(person + key);
-      field.value = value;
-      field.setCustomValidity('');
-    }
-    salaryEdited.add(person);
+  let total = 0;
+  let budgetInvalid = false;
+  for (const [id] of expenses) {
+    const field = byId(id);
+    const amount = parseIncome(field.value);
+    const invalid = field.value.trim() !== '' && amount === null;
+    field.toggleAttribute('aria-invalid', invalid);
+    budgetInvalid ||= invalid;
+    total += amount || 0;
   }
-  byId('sample-status').textContent = 'Sample details filled in.';
+  byId('budget-error').hidden = !budgetInvalid;
+  candidates.expenses = { annual: budgetInvalid ? 0 : Math.round(total * 12), label: 'Your rough expenses' };
+  byId('expense-total').textContent = present(candidates.expenses.annual);
+
+  const nets = activePeople().map(person => {
+    const field = byId(person + 'Net');
+    const gross = salary(person);
+    const entered = parseIncome(field.value);
+    const automatic = field.value.trim() === '';
+    const invalid = !automatic && entered === null;
+    field.toggleAttribute('aria-invalid', invalid);
+    const estimated = gross === null ? null : Math.max(0, estimateTakeHome(gross));
+    byId(person + '-net-hint').textContent = invalid ? 'Enter a valid annual amount.'
+      : estimated === null ? 'Enter take-home pay here or add salary above.'
+      : 'Leave blank to use ' + money.format(estimated) + ' estimated from salary.';
+    return automatic ? estimated : entered;
+  });
+  const share = Number(checked('share'));
+  const payAnnual = nets.includes(null) ? 0 : Math.round(nets.reduce((sum, net) => sum + net, 0) * share / 100);
+  const payLabel = share + '% of take-home pay';
+  candidates.pay = { annual: payAnnual, label: payLabel };
+  byId('pay-caption').textContent = payLabel;
+  byId('pay-total').textContent = present(payAnnual);
+
+  const choice = candidates[selectedChoice];
+  for (const button of choiceButtons()) {
+    const key = button.dataset.choice;
+    button.disabled = !candidates[key]?.annual;
+    button.setAttribute('aria-pressed', String(key === selectedChoice && !button.disabled));
+  }
+  for (const key of ['expenses', 'pay']) {
+    const card = byId(key + '-benchmark');
+    card.hidden = !candidates[key].annual || !byId(key === 'expenses' ? 'budget-panel' : 'pay-panel').open;
+    byId(key + '-comparison').textContent = present(candidates[key].annual);
+  }
+  byId('choice-label').textContent = choice?.annual ? choice.label : 'Choose an amount to try';
+  byId('choice-value').hidden = !choice?.annual;
+  byId('choice-value').textContent = choice?.annual ? present(choice.annual) : '';
+  const showAnnual = choice?.annual && checked('display-period') !== 'year';
+  byId('choice-annual').hidden = !showAnnual;
+  byId('choice-annual').textContent = showAnnual ? money.format(choice.annual) + ' per year' : '';
+  byId('apply-target').disabled = !choice?.annual;
+  const custom = checked('target-kind') === 'custom';
+  byId('custom-row').hidden = !custom;
+  byId('custom').required = custom;
+  byId('custom-source').hidden = !appliedChoice;
+  byId('custom-source').textContent = appliedChoice;
+}
+
+function showExplorer(open, restoreFocus = true) {
+  byId('explorer').hidden = !open;
+  byId('open-explorer').setAttribute('aria-expanded', String(open));
+  if (open) byId('explorer-title').focus();
+  else if (restoreFocus) byId('open-explorer').focus();
+}
+
+for (const person of people) addPerson(person);
+byId('period-options').innerHTML = Object.entries(periodLabels).map(([key, label]) =>
+  segment('display-period', key, label, key === 'year')).join('');
+byId('shares').innerHTML = [50, 60, 70, 80, 90, 100].map(share =>
+  segment('share', share, share + '%', share === 70)).join('');
+byId('benchmarks').innerHTML = Object.entries(standards).map(([key, standard]) => `
+  <button type="button" class="benchmark" data-choice="${key}">
+    <span>ASFA ${standard.label}</span><strong id="${key}-comparison"></strong>
+    <small>${key === 'modest' ? 'Everyday essentials' : 'More room for travel and leisure'}</small>
+  </button>`).join('') + ['expenses', 'pay'].map(key => `
+  <button type="button" class="benchmark" data-choice="${key}" id="${key}-benchmark" hidden>
+    <span>${key === 'expenses' ? 'Your rough expenses' : 'Your take-home pay target'}</span>
+    <strong id="${key}-comparison"></strong>
+  </button>`).join('');
+for (const id of ['budget-panel', 'pay-panel']) byId(id).addEventListener('toggle', updateTarget);
+byId('expense-fields').innerHTML = expenses.map(([id, label, hint]) => `<div>
+  <label for="${id}" class="label">${label}</label>
+  <div class="currency"><span aria-hidden="true">$</span><input id="${id}" name="${id}" inputmode="decimal" maxlength="14" aria-describedby="${id}-hint"><span class="unit">per month</span></div>
+  <p id="${id}-hint" class="hint">${hint}</p></div>`).join('');
+
+byId('open-explorer').addEventListener('click', () => showExplorer(byId('explorer').hidden));
+byId('close-explorer').addEventListener('click', () => showExplorer(false));
+byId('explorer').addEventListener('keydown', event => {
+  if (event.key === 'Escape') showExplorer(false);
+});
+for (const button of choiceButtons()) {
+  button.addEventListener('click', () => {
+    selectedChoice = button.dataset.choice;
+    updateTarget();
+    byId('apply-target').focus();
+  });
+}
+byId('apply-target').addEventListener('click', () => {
+  const choice = candidates[selectedChoice];
+  if (!choice?.annual) return;
+  const kind = Object.hasOwn(standards, selectedChoice) ? selectedChoice : 'custom';
+  const option = form.querySelector('[name="target-kind"][value="' + kind + '"]');
+  option.checked = true;
+  if (kind === 'custom') {
+    byId('custom').value = number.format(choice.annual);
+    byId('custom').setCustomValidity('');
+    appliedChoice = 'From ' + choice.label.toLowerCase() + '.';
+  }
+  updateTarget();
+  showExplorer(false, false);
+  (kind === 'custom' ? byId('custom') : option).focus();
+  byId('target-status').textContent = money.format(choice.annual) + ' per year applied.';
 });
 
-projectionForm.addEventListener('input', event => {
+form.addEventListener('input', event => {
   event.target.setCustomValidity?.('');
-  for (const person of people) {
-    if (event.target === control(person + 'Salary')) salaryEdited.add(person);
+  if (event.target.id === 'custom') appliedChoice = '';
+  if (event.target.name === 'household' && targetHousehold !== checked('household')) {
+    targetHousehold = checked('household');
+    selectedChoice = '';
+    if (appliedChoice) {
+      byId('custom').value = '';
+      appliedChoice = '';
+    }
   }
-  byId('sample-status').textContent = '';
+  for (const person of people) {
+    if (event.target.name !== person + 'Status') continue;
+    if (isRetired(person)) {
+      workingValues[person] = Object.fromEntries(workingKeys.map(key => [key, control(person + key).value]));
+      control(person + 'Salary').value = '0';
+      control(person + 'EmployerContribution').value = '0';
+      const age = control(person + 'Age');
+      if (Number.isFinite(age.valueAsNumber) && age.valueAsNumber < 60) age.value = 60;
+    } else if (workingValues[person]) {
+      for (const key of workingKeys) control(person + key).value = workingValues[person][key];
+      delete workingValues[person];
+    }
+  }
+  syncPeople();
+  updateTarget();
+});
+form.addEventListener('focusout', event => {
+  if (event.target.inputMode !== 'decimal' || event.target.type !== 'text') return;
+  const value = parseIncome(event.target.value);
+  if (value !== null) event.target.value = number.format(value);
 });
 
-projectionForm.addEventListener('submit', event => {
-  event.preventDefault();
-  const target = candidates[selectedSource];
-  if (!target) return;
+function snapshot() {
+  const fields = Array.from(form.querySelectorAll('input, select'), field => ({
+    value: field.value, checked: field.checked
+  }));
+  return { fields, appliedChoice, selectedChoice, workingValues,
+    open: ['explorer', 'budget-panel', 'pay-panel'].map(id => id === 'explorer' ? !byId(id).hidden : byId(id).open) };
+}
+
+function restore() {
+  const saved = history.state?.aboutYou;
+  const fields = form.querySelectorAll('input, select');
+  if (saved?.fields?.length !== fields.length) return;
+  fields.forEach((field, index) => {
+    field.value = saved.fields[index].value;
+    if (field.type === 'radio' || field.type === 'checkbox') field.checked = saved.fields[index].checked;
+  });
+  appliedChoice = saved.appliedChoice;
+  selectedChoice = saved.selectedChoice;
+  Object.assign(workingValues, saved.workingValues);
+  targetHousehold = checked('household');
+  byId('budget-panel').open = saved.open[1];
+  byId('pay-panel').open = saved.open[2];
+  if (saved.open[0]) {
+    byId('explorer').hidden = false;
+    byId('open-explorer').setAttribute('aria-expanded', 'true');
+  }
+}
+
+byId('reset').addEventListener('click', () => {
+  form.reset();
+  for (const element of form.elements) element.setCustomValidity?.('');
+  byId('budget-panel').open = false;
+  byId('pay-panel').open = false;
+  byId('target-status').textContent = '';
+  selectedChoice = '';
+  appliedChoice = '';
+  for (const person of people) delete workingValues[person];
+  targetHousehold = checked('household');
+  history.replaceState(null, '');
+  showExplorer(false, false);
+  syncPeople();
+  updateTarget();
+  window.scrollTo(0, 0);
+});
+
+function requireValue(field, message) {
+  field.setCustomValidity(message);
+  field.reportValidity();
+  return null;
+}
+
+function projectionUrl() {
+  const targetKind = checked('target-kind');
+  const custom = targetKind === 'custom';
+  const annual = custom ? parseIncome(byId('custom').value) : candidates[targetKind].annual;
+  if (!annual) return requireValue(byId('custom'), 'Enter an annual target above $0.');
 
   const url = new URL('https://hostplus.gbsau.com/supermodeller-v3/');
   const params = url.searchParams;
   params.set('enable', '1');
   params.set('lifeStage', '3');
-  params.set('includePartner', String(activePeople().length === 2));
-  params.set('homeOwner', 'true');
-
+  params.set('includePartner', String(checked('household') === 'couple'));
+  params.set('homeOwner', String(checked('home') === 'yes'));
   for (const person of activePeople()) {
+    const retired = isRetired(person);
     const age = control(person + 'Age');
-    const retirementAge = control(person + 'RetirementAge');
-    if (retirementAge.valueAsNumber < age.valueAsNumber) {
-      retirementAge.setCustomValidity('Enter the current age or a later retirement age.');
-      retirementAge.reportValidity();
-      retirementAge.setCustomValidity('');
-      return;
+    const retirement = control(person + 'RetirementAge');
+    if (!retired && retirement.valueAsNumber < age.valueAsNumber) {
+      const invalid = requireValue(retirement, 'Enter your current age or a later retirement age.');
+      retirement.setCustomValidity('');
+      return invalid;
     }
-    for (const key of ['Salary', 'SuperannuationBalance']) {
-      const field = control(person + key);
-      const amount = parseIncome(field.value);
-      if (amount === null) {
-        field.setCustomValidity('Enter a dollar amount from $0 to $10,000,000.');
-        field.reportValidity();
-        return;
-      }
-      params.set(person + key, String(amount));
-    }
+    const annualSalary = salary(person);
+    if (annualSalary === null) return requireValue(control(person + 'Salary'), 'Enter a valid salary.');
+    const balance = control(person + 'SuperannuationBalance');
+    const balanceAmount = parseIncome(balance.value);
+    if (balanceAmount === null) return requireValue(balance, 'Enter a valid super balance.');
     params.set(person + 'Age', age.value);
-    params.set(person + 'Sex', control(person + 'Sex').value);
-    params.set(person + 'Retired', 'false');
-    params.set(person + 'RetirementAge', retirementAge.value);
-    params.set(person + 'EmployerContribution', '12');
+    params.set(person + 'Sex', checked(person + 'Sex'));
+    params.set(person + 'Retired', String(retired));
+    params.set(person + 'RetirementAge', retired ? age.value : retirement.value);
+    params.set(person + 'Salary', String(Math.round(annualSalary)));
+    params.set(person + 'SuperannuationBalance', String(balanceAmount));
+    params.set(person + 'EmployerContribution', retired ? '0' : control(person + 'EmployerContribution').value);
   }
-  params.set('retirementIncome', String(target.amount));
+  params.set('retirementIncome', String(Math.round(annual)));
   params.set('disclaimerAccepted', String(byId('rpc-acknowledged').checked));
   params.set('navigatePage', 'yourRetirement');
   url.hash = '/yourRetirement';
+  return url;
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  const url = projectionUrl();
+  if (!url) return;
+  history.replaceState({ aboutYou: snapshot() }, '');
   window.location.assign(url.href);
 });
 
-syncHousehold();
+restore();
+syncPeople();
+updateTarget();
